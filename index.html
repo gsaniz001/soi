@@ -1,0 +1,915 @@
+3<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>MyNews — обновлённый портал</title>
+
+  <!-- Fonts & Icons -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+
+  <!-- Bootstrap -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+
+  <!-- DataTables -->
+  <link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/jquery.dataTables.min.css"/>
+
+  <!-- Leaflet -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+
+  <style>
+    :root{
+      --bg:#0f1724;
+      --card:#0b1220;
+      --accent:#3b82f6;
+      --muted:#9aa4b2;
+      --glass: rgba(255,255,255,0.04);
+      --radius:14px;
+    }
+
+    body.light {
+      --bg: #f6f8fb;
+      --card: #ffffff;
+      --accent: #0d6efd;
+      --muted: #55606a;
+      --glass: rgba(0,0,0,0.03);
+      color: #0b1220;
+    }
+
+    html,body{
+      height:100%;
+      font-family: 'Inter', system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      background: linear-gradient(180deg,var(--bg), #071122 80%);
+      color: #e6eef6;
+      margin:0;
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+    }
+
+    /* Header */
+    header.main-header{
+      position:sticky;
+      top:0;
+      backdrop-filter: blur(6px);
+      background: linear-gradient(180deg, rgba(2,6,23,0.85), rgba(2,6,23,0.6));
+      z-index:1200;
+      border-bottom:1px solid rgba(255,255,255,0.03);
+    }
+    .brand {
+      display:flex;
+      gap:.6rem;
+      align-items:center;
+      font-weight:700;
+      color:var(--accent);
+      letter-spacing:.2px;
+    }
+    .brand .logo-circle{
+      width:44px;height:44px;border-radius:10px;
+      display:grid;place-items:center;
+      background:linear-gradient(135deg,var(--accent), #7c3aed);
+      color:white;font-weight:800;
+      box-shadow: 0 4px 18px rgba(59,130,246,0.18);
+    }
+
+    nav .nav-link { color: rgba(230,238,246,0.95); text-decoration:none; }
+    nav .nav-link:hover { color: var(--accent); text-decoration:underline; }
+
+    .searchbar {
+      max-width:540px; width:100%;
+      display:flex; gap:0.5rem;
+      align-items:center;
+      background:var(--card); padding:6px;border-radius:12px;
+      border: 1px solid rgba(255,255,255,0.03);
+    }
+    .searchbar input{
+      background:transparent; border:none; outline:none; color:inherit;
+    }
+
+    /* Layout */
+    .container-main { padding:24px; max-width:1200px; margin:0 auto; }
+    .two-col { display:grid; grid-template-columns: 1fr 340px; gap:20px; align-items:start; }
+
+    /* News card */
+    .news-grid {
+      display:grid; grid-template-columns: repeat(auto-fill,minmax(260px,1fr)); gap:18px;
+    }
+    .card-news {
+      background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.012));
+      border-radius: var(--radius); overflow:hidden; position:relative;
+      transition: transform .18s ease, box-shadow .18s ease;
+      border: 1px solid rgba(255,255,255,0.03);
+    }
+    .card-news:hover { transform: translateY(-6px); box-shadow:0 10px 30px rgba(2,6,23,0.6); }
+    .card-news img{ width:100%; height:160px; object-fit:cover; display:block; }
+    .card-body { padding:12px 14px; }
+    .meta { font-size:13px; color:var(--muted); display:flex; gap:8px; align-items:center; margin-bottom:8px; }
+    .card-title { font-weight:700; font-size:1rem; margin:0 0 8px 0; color:inherit; }
+    .card-desc { font-size:0.925rem; color:var(--muted); line-height:1.35; min-height:48px; }
+
+    .card-actions { display:flex; justify-content:space-between; gap:8px; margin-top:10px; align-items:center; }
+    .btn-small { padding:.35rem .6rem; font-size:.85rem; border-radius:10px; }
+
+    /* Panel */
+    .panel {
+      background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.008));
+      border-radius:12px; padding:12px; border:1px solid rgba(255,255,255,0.03);
+    }
+    .panel h5 { margin:0 0 10px 0; }
+
+    /* Map */
+    #map { height:320px; border-radius:10px; border:1px solid rgba(255,255,255,0.04); }
+
+    /* Chart */
+    #regionChart { height:260px; }
+
+    /* Carousel */
+    .carousel-item img { height:260px; object-fit:cover; border-radius:10px; }
+
+    /* Footer */
+    footer.site-footer { text-align:center; padding:18px; color:var(--muted); margin-top:32px; }
+
+    /* Small utilities */
+    .tag { background:var(--glass); color:var(--muted); padding:4px 8px; border-radius:999px; font-size:12px; }
+    .badge-accent { background: linear-gradient(90deg,var(--accent), #8b5cf6); color:white; padding:6px 10px; border-radius:999px; font-weight:700; }
+
+    .btn-accent { background: linear-gradient(90deg,var(--accent), #7c3aed); border: none; color: #fff; }
+
+    /* Responsive */
+    @media (max-width:980px){
+      .two-col { grid-template-columns: 1fr; }
+      .panel { margin-top:10px; }
+      header .d-none-mobile { display:none !important; }
+      .container-main { padding:14px; }
+    }
+  </style>
+</head>
+<body class="">
+
+  <!-- Header -->
+  <header class="main-header py-2">
+    <div class="container-main d-flex justify-content-between align-items-center">
+      <div class="d-flex align-items-center gap-3">
+        <div class="brand">
+          <div class="logo-circle">MN</div>
+          <div>
+            <div style="font-size:14px; color:var(--muted)">Портал</div>
+            <div style="font-size:18px">MyNews</div>
+          </div>
+        </div>
+
+        <div class="d-none d-md-block ms-3">
+          <nav>
+            <a class="nav-link d-inline-block px-2" href="#news">Главное</a>
+            <a class="nav-link d-inline-block px-2" href="#map-section">Карта</a>
+            <a class="nav-link d-inline-block px-2" href="#stats-section">Статистика</a>
+            <a class="nav-link d-inline-block px-2" href="#media">Мультимедиа</a>
+          </nav>
+        </div>
+      </div>
+
+      <div class="d-flex gap-2 align-items-center">
+        <div class="searchbar me-2">
+          <i class="fa fa-magnifying-glass" style="color:var(--muted);"></i>
+          <input id="searchInput" type="search" placeholder="Поиск статей, тегов..." oninput="liveSearch()" aria-label="Поиск">
+          <select id="filterTag" class="form-select form-select-sm" style="width:120px; background:transparent; color:inherit; border:none;">
+            <option value="">Все теги</option>
+          </select>
+        </div>
+
+        <button id="themeBtn" class="btn btn-sm btn-outline-light btn-small d-flex align-items-center" title="Сменить тему">
+          <i class="fa fa-moon me-2"></i> Тема
+        </button>
+
+        <button id="openReg" class="btn btn-sm btn-primary btn-small ms-2" data-bs-toggle="modal" data-bs-target="#regModal">
+          <i class="fa fa-user-plus me-1"></i> Регистрация
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main -->
+  <main class="container-main">
+    <section class="mb-3">
+      <!-- Top carousel + headline ticker -->
+      <div class="d-flex gap-3 flex-column flex-md-row">
+        <div class="flex-grow-1">
+          <div id="topCarousel" class="carousel slide" data-bs-ride="carousel">
+            <div class="carousel-inner" id="carouselInner">
+              <!-- slides via JS -->
+            </div>
+            <button class="carousel-control-prev" type="button" data-bs-target="#topCarousel" data-bs-slide="prev">
+              <span class="carousel-control-prev-icon"></span>
+            </button>
+            <button class="carousel-control-next" type="button" data-bs-target="#topCarousel" data-bs-slide="next">
+              <span class="carousel-control-next-icon"></span>
+            </button>
+          </div>
+        </div>
+
+        <div style="width:300px;" class="d-none d-md-block">
+          <div class="panel">
+            <h5><i class="fa fa-bolt me-2" style="color:var(--accent)"></i> Срочные</h5>
+            <div id="tickerList" style="max-height:200px; overflow:auto;"></div>
+            <hr/>
+            <h6>Избранное</h6>
+            <div id="bookmarks" class="small text-muted">Нет закладок</div>
+            <div class="mt-3">
+              <button class="btn btn-sm btn-outline-light w-100" onclick="clearBookmarks()"><i class="fa fa-trash me-1"></i> Очистить</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="two-col">
+      <!-- left: news list -->
+      <div>
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h3 id="news" class="m-0">Главные новости</h3>
+          <div>
+            <button class="btn btn-sm btn-secondary btn-small" onclick="shuffleNews()"><i class="fa fa-shuffle me-1"></i> Перемешать</button>
+            <button class="btn btn-sm btn-outline-light btn-small ms-2" onclick="loadMorePreview()"><i class="fa fa-plus me-1"></i> Загрузить ещё</button>
+          </div>
+        </div>
+
+        <div class="news-grid" id="newsGrid" aria-live="polite">
+          <!-- news cards filled by JS -->
+        </div>
+
+        <div class="text-center mt-4">
+          <button id="loadMoreBtn" class="btn btn-lg btn-accent badge-accent" onclick="loadMore()">Показать ещё новости</button>
+        </div>
+
+        <!-- iframe example (frame requirement) -->
+        <div class="mt-4 panel">
+          <h5>Встраиваемая лента (iframe)</h5>
+          <iframe src="https://www.rfi.fr/ru/" title="Пример ленты" style="width:100%; height:240px; border-radius:10px; border:1px solid rgba(255,255,255,0.03)"></iframe>
+        </div>
+
+        <!-- Table requirement -->
+        <div class="mt-4 panel">
+          <h5>Таблица активности по регионам</h5>
+          <table id="regionTable" class="display" style="width:100%">
+            <thead>
+              <tr><th>Регион</th><th>Новостей</th><th>Последнее обновление</th><th>Детали</th></tr>
+            </thead>
+            <tbody id="regionTableBody">
+              <!-- filled by JS -->
+            </tbody>
+          </table>
+        </div>
+
+      </div>
+
+      <!-- right: sidebar -->
+      <aside>
+        <div class="panel mb-3">
+          <h5 id="map-section">Карта новостей</h5>
+          <div id="map"></div>
+          <div class="mt-2 d-flex gap-2">
+            <button class="btn btn-sm btn-outline-light w-100" onclick="fitAllMarkers()">Показать все</button>
+          </div>
+        </div>
+
+        <div class="panel mb-3">
+          <h5>Графики</h5>
+          <canvas id="regionChart"></canvas>
+        </div>
+
+        <div class="panel mb-3">
+          <section class="mt-4 panel">
+    <h5>Ваш текстовый редактор</h5>
+    <div id="editor" contenteditable="true" 
+         style="border:1px solid #ccc; padding:10px; border-radius:6px; min-height:80px; font-family:Inter, sans-serif; font-size:14px;">
+      Здесь можно писать текст...
+    </div>
+  </section>
+          <h5>Мультимедиа</h5>
+          <div class="ratio ratio-16x9 mb-2">
+            <iframe src="https://www.youtube.com/embed/YE7VzlLtp-4" title="Sample video" allowfullscreen style="border-radius:10px;"></iframe>
+          </div>
+          <audio controls style="width:100%; margin-top:6px;">
+            <source src="https://www.w3schools.com/html/horse.mp3" type="audio/mpeg"/>
+          </audio>
+        </div>
+
+        <div class="panel">
+          <h5>Пользователь</h5>
+          <div id="userPanel" class="text-muted small">Вы не вошли</div>
+          <div class="mt-2">
+            <button class="btn btn-sm btn-primary w-100" data-bs-toggle="modal" data-bs-target="#regModal">Войти / Регистрация</button>
+          </div>
+        </div>
+      </aside>
+    </section>
+
+    <!-- Media section (large) -->
+    <section id="media" class="mt-4 panel">
+      <h5>Мультимедиа — видео, картинка и SVG</h5>
+      <div class="row g-3">
+        <div class="col-md-6">
+          <video controls poster="https://upload.wikimedia.org/wikipedia/commons/8/84/Almaty_Kazakhstan_Downtown.jpg" style="width:100%; border-radius:10px;">
+            <source src="https://www.w3schools.com/html/mov_bbb.mp4" type="video/mp4">
+            Ваш браузер не поддерживает видео.
+          </video>
+        </div>
+        <div class="col-md-6">
+          <img src="https://upload.wikimedia.org/wikipedia/commons/6/6e/Kazakhstan_Landscape.jpg" alt="landscape" style="width:100%; border-radius:10px;"/>
+        </div>
+      </div>
+
+      <div class="mt-3">
+        <h6>SVG: простой статистический круговой индикатор</h6>
+        <svg viewBox="0 0 36 36" width="220" height="120" style="display:block;">
+          <path d="M18 2.0845
+            a 15.9155 15.9155 0 0 1 0 31.831
+            a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="#ddd" stroke-width="2"/>
+          <path id="svgArc" d="M18 2.0845
+            a 15.9155 15.9155 0 0 1 0 31.831"
+            fill="none" stroke="url(#g1)" stroke-width="2.5" stroke-linecap="round" transform="rotate(-90 18 18)"/>
+          <defs>
+            <linearGradient id="g1" x1="0" x2="1">
+              <stop offset="0" stop-color="#3b82f6"/><stop offset="1" stop-color="#8b5cf6"/>
+            </linearGradient>
+          </defs>
+        </svg>
+      </div>
+    </section>
+
+    <!-- Stats & charts section for assignment -->
+    <section id="stats-section" class="mt-4 panel">
+      <h5>Интерактивная статистика</h5>
+      <div class="row">
+        <div class="col-md-6">
+          <canvas id="timeChart" height="160"></canvas>
+        </div>
+        <div class="col-md-6">
+          <div class="small text-muted">Сводка</div>
+          <table class="table table-sm mt-2">
+            <tbody>
+              <tr><th>Всего новостей</th><td id="summaryTotal">0</td></tr>
+              <tr><th>Активных регионов</th><td id="summaryRegions">1</td></tr>
+              <tr><th>Избранных</th><td id="summaryBookmarks">0</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="site-footer">
+    <div class="container-main">
+      © 2025 MyNews — веб-проект. Сделано Санатом. <span class="ms-2"> <a href="mailto:me@example.com">Связаться</a></span>
+    </div>
+  </footer>
+
+  <!-- Registration Modal -->
+  <div class="modal fade" id="regModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <form id="regForm" class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Регистрация / Вход</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div id="regAlert" class="alert d-none"></div>
+
+          <div class="mb-2">
+            <label class="form-label small">Имя</label>
+            <input id="userName" class="form-control" required minlength="2" placeholder="Как вас зовут?">
+          </div>
+
+          <div class="mb-2">
+            <label class="form-label small">Email</label>
+            <input id="userEmail" class="form-control" type="email" required placeholder="name@example.com">
+          </div>
+
+          <div class="mb-2">
+            <label class="form-label small">Пароль</label>
+            <input id="userPass" class="form-control" type="password" minlength="6" required placeholder="Минимум 6 символов">
+          </div>
+
+          <div class="mb-2">
+            <label class="form-label small">Аватар (опционально)</label>
+            <input id="userAvatar" class="form-control" type="file" accept="image/*">
+          </div>
+
+          <div class="form-check mb-2">
+            <input class="form-check-input" type="checkbox" id="rememberMe">
+            <label class="form-check-label small" for="rememberMe">Запомнить меня (localStorage)</label>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Закрыть</button>
+          <button type="submit" class="btn btn-primary">Сохранить</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- News detail modal -->
+  <div class="modal fade" id="newsModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 id="modalTitle" class="modal-title">Заголовок</h5>
+          <button class="btn btn-sm btn-outline-secondary me-2" id="shareBtn" title="Поделиться"><i class="fa fa-share-nodes"></i></button>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body" id="modalBody">
+          <!-- filled by JS -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Libraries -->
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+  <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <script>
+    /* =========================
+       Sample data (you can expand)
+       ========================= */
+    const NEWS = [
+      { id:1, title:"В Астане прошёл экономический форум", region:"Астана", img:"images/astana.jpg", text:"Форум по цифровизации, инвестициям и устойчивому развитию.", tags:["экономика","форум"], coords:[51.1694,71.4491], date:"2025-10-08" },
+      { id:2, title:"Алматы готовится к зимнему сезону", region:"Алматы", img:"images/almaty.jpg", text:"Обновляются ледовые арены и готовят трассы.", tags:["спорт","зима"], coords:[43.2389,76.8897], date:"2025-10-07" },
+      { id:3, title:"Шымкент запускает проект «Умный город»", region:"Шымкент", img:"images/shymkent.jpg", text:"Цифровой мониторинг транспорта и освещения.", tags:["технологии","город"], coords:[42.3154,69.5869], date:"2025-10-06" },
+      { id:4, title:"Караганда отмечает день города", region:"Караганда", img:"images/karagandy.jpg", text:"Концерты и выставки по всему городу.", tags:["культура","праздник"], coords:[49.8,73.1], date:"2025-10-06" },
+      { id:5, title:"Тест беспилотных авто в Казахстане", region:"Актобе", img:"images/avto.jpg", text:"Запуск пилотного проекта автономного транспорта.", tags:["технологии","авто"], coords:[50.2833,57.1667], date:"2025-10-05" },
+      { id:6, title:"Местный стартап получил грант", region:"Астана", img:"images/mani.jpg", text:"Стартап в области ИИ выиграл международный грант.", tags:["стартап","технологии"], coords:[51.1694,71.4491], date:"2025-10-09" },
+      { id:7, title:"Городской парк открылся после реконструкции", region:"Алматы", img:"images/park.jpg", text:"Появились новые зоны для спорта и прогулок.", tags:["город","открытие"], coords:[43.2389,76.8897], date:"2025-10-04" }
+    ];
+
+    /* =========================
+       State & Utils
+       ========================= */
+    let bookmarks = JSON.parse(localStorage.getItem('mn_bookmarks') || '[]');
+    let users = JSON.parse(localStorage.getItem('mn_users') || '[]');
+    let currentUser = JSON.parse(localStorage.getItem('mn_currentUser') || 'null');
+    let visibleNews = [...NEWS];
+    const tagSet = new Set();
+    NEWS.forEach(n=>n.tags.forEach(t=>tagSet.add(t)));
+
+    // init UI values (safe until DOM ready)
+    function safeSetInitialSummaries(){
+      const totalEl = document.getElementById('summaryTotal');
+      const regionsEl = document.getElementById('summaryRegions');
+      const bookmarksEl = document.getElementById('summaryBookmarks');
+      if(totalEl) totalEl.innerText = NEWS.length;
+      if(regionsEl) regionsEl.innerText = new Set(NEWS.map(n=>n.region)).size;
+      if(bookmarksEl) bookmarksEl.innerText = bookmarks.length;
+    }
+    safeSetInitialSummaries();
+
+    /* =========================
+       Theme toggle
+       ========================= */
+    const themeBtn = document.getElementById('themeBtn');
+    const themeKey = 'mn_theme';
+    const savedTheme = localStorage.getItem(themeKey) || 'dark';
+    function applyTheme(name){
+      if(name === 'light') document.body.classList.add('light');
+      else document.body.classList.remove('light');
+      localStorage.setItem(themeKey, name);
+      // update icon
+      themeBtn.innerHTML = name==='light' ? '<i class="fa fa-sun me-2"></i>Светлая' : '<i class="fa fa-moon me-2"></i>Тёмная';
+    }
+    if(themeBtn) {
+      applyTheme(savedTheme);
+      themeBtn.onclick = () => applyTheme(document.body.classList.contains('light') ? 'dark':'light');
+    }
+
+    /* =========================
+       Carousel & Ticker
+       ========================= */
+    function initCarousel(){
+      const inner = document.getElementById('carouselInner');
+      if(!inner) return;
+      inner.innerHTML='';
+      const top = NEWS.slice(0,4);
+      top.forEach((n,i)=>{
+        const div = document.createElement('div');
+        div.className = 'carousel-item' + (i===0 ? ' active':'');
+        div.innerHTML = `
+          <div style="position:relative;">
+            <img src="${n.img}" class="d-block w-100" alt="${escapeHtml(n.title)}" style="border-radius:10px;">
+            <div style="position:absolute;left:16px;bottom:18px;color:white; text-shadow:0 2px 8px rgba(0,0,0,.6); max-width:70%;">
+              <div class="badge-accent">${escapeHtml(n.region)}</div>
+              <h4 style="margin:8px 0 4px;">${escapeHtml(n.title)}</h4>
+              <div class="small">${escapeHtml(n.text)}</div>
+            </div>
+          </div>
+        `;
+        inner.appendChild(div);
+      });
+
+      // ticker list
+      const ticker = document.getElementById('tickerList');
+      if(ticker) ticker.innerHTML = NEWS.slice(0,6).map(n=>`<div class="mb-2"><strong>${escapeHtml(n.region)}</strong> — ${escapeHtml(n.title)}</div>`).join('');
+    }
+ 
+
+    /* =========================
+       Render news cards
+       ========================= */
+    function renderNews(list = visibleNews){
+      const grid = document.getElementById('newsGrid');
+      if(!grid) return;
+      grid.innerHTML = '';
+      if(list.length === 0) {
+        grid.innerHTML = `<div class="panel">Ничего не найдено</div>`;
+        return;
+      }
+      list.forEach(n=>{
+        const el = document.createElement('article');
+        el.className = 'card-news';
+        el.innerHTML = `
+          <img src="${n.img}" alt="${escapeHtml(n.title)}" loading="lazy">
+          <div class="card-body">
+            <div class="meta"><span class="tag">${escapeHtml(n.region)}</span><small>${formatDate(n.date)}</small></div>
+            <h4 class="card-title">${escapeHtml(n.title)}</h4>
+            <p class="card-desc">${escapeHtml(n.text)}</p>
+            <div class="card-actions">
+              <div>
+                ${n.tags.map(t=>`<span class="tag me-1">${escapeHtml(t)}</span>`).join('')}
+              </div>
+              <div>
+                <button class="btn btn-sm btn-outline-light btn-small" onclick="openNews(${n.id})" title="Открыть"><i class="fa fa-eye"></i></button>
+                <button class="btn btn-sm btn-outline-light btn-small" onclick="toggleBookmark(${n.id})" title="Добавить в избранное">
+                  <i class="fa ${bookmarks.includes(n.id)?'fa-bookmark':'fa-bookmark-o'}"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+        grid.appendChild(el);
+      });
+
+      // update summary
+      const totalEl = document.getElementById('summaryTotal');
+      if(totalEl) totalEl.innerText = NEWS.length;
+      const bmEl = document.getElementById('summaryBookmarks');
+      if(bmEl) bmEl.innerText = bookmarks.length;
+
+      // update tag filter list
+      const select = document.getElementById('filterTag');
+      if(select){
+        if(select.options.length <= 1){
+          select.innerHTML = '<option value="">Все теги</option>';
+          Array.from(tagSet).forEach(t => {
+            const opt = document.createElement('option'); opt.value = t; opt.innerText = t;
+            select.appendChild(opt);
+          });
+        }
+      }
+    }
+
+    /* =========================
+       Open news modal
+       ========================= */
+    function openNews(id){
+      const n = NEWS.find(x=>x.id===id);
+      if(!n) return;
+      const modalTitle = document.getElementById('modalTitle');
+      const modalBody = document.getElementById('modalBody');
+      if(!modalTitle || !modalBody) return;
+      modalTitle.innerText = n.title;
+      modalBody.innerHTML = `
+        <div class="row g-3">
+          <div class="col-md-6">
+            <img src="${n.img}" class="img-fluid rounded" alt="${escapeHtml(n.title)}"/>
+          </div>
+          <div class="col-md-6">
+            <h5>${escapeHtml(n.region)} • ${formatDate(n.date)}</h5>
+            <p>${escapeHtml(n.text)}</p>
+            <div class="mb-2">${n.tags.map(t=>`<span class="tag me-1">${escapeHtml(t)}</span>`).join('')}</div>
+            <div class="d-flex gap-2">
+              <button class="btn btn-primary" onclick="saveToLocalRead(${n.id})"><i class="fa fa-download me-1"></i>Сохранить</button>
+              <a class="btn btn-outline-light" href="mailto:?subject=${encodeURIComponent(n.title)}&body=${encodeURIComponent(n.text)}"><i class="fa fa-envelope me-1"></i>Почта</a>
+              <a class="btn btn-outline-light" target="_blank" href="https://twitter.com/intent/tweet?text=${encodeURIComponent(n.title)}"><i class="fa fa-twitter me-1"></i>Twitter</a>
+            </div>
+          </div>
+        </div>
+      `;
+      const bs = new bootstrap.Modal(document.getElementById('newsModal'));
+      bs.show();
+    }
+
+    /* =========================
+       Bookmarks
+       ========================= */
+    function toggleBookmark(id){
+      const idx = bookmarks.indexOf(id);
+      if(idx>=0) bookmarks.splice(idx,1);
+      else bookmarks.push(id);
+      localStorage.setItem('mn_bookmarks', JSON.stringify(bookmarks));
+      renderBookmarks();
+      renderNews();
+    }
+    function renderBookmarks(){
+      const cont = document.getElementById('bookmarks');
+      if(!cont) return;
+      if(bookmarks.length===0){ cont.innerHTML = '<div class="small text-muted">Нет закладок</div>'; return; }
+      cont.innerHTML = bookmarks.map(id => {
+        const n = NEWS.find(x=>x.id===id);
+        if(!n) return '';
+        return `<div style="margin-bottom:8px;"><strong>${escapeHtml(n.region)}</strong> — <a href="#" onclick="openNews(${n.id});return false;">${escapeHtml(n.title)}</a></div>`;
+      }).join('');
+      const bmEl = document.getElementById('summaryBookmarks');
+      if(bmEl) bmEl.innerText = bookmarks.length;
+    }
+    function clearBookmarks(){
+      bookmarks = []; localStorage.setItem('mn_bookmarks','[]'); renderBookmarks(); renderNews();
+    }
+
+    /* =========================
+       Search & Filter
+       ========================= */
+    function liveSearch(){
+      const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+      const tag = document.getElementById('filterTag').value;
+      visibleNews = NEWS.filter(n => {
+        const matchTag = tag ? n.tags.includes(tag) : true;
+        const matchQ = q ? (n.title + ' ' + n.text + ' ' + n.region + ' ' + n.tags.join(' ')).toLowerCase().includes(q) : true;
+        return matchTag && matchQ;
+      });
+      renderNews(visibleNews);
+    }
+    if(document.getElementById('filterTag')) document.getElementById('filterTag').onchange = liveSearch;
+
+    /* =========================
+       Load more / shuffle
+       ========================= */
+    function loadMore(){
+      // simulate fetch: duplicate some news with new ids
+      const maxId = NEWS.reduce((a,b)=>Math.max(a,b.id),0);
+      const clone = NEWS.slice(0,3).map((n,i)=> ({...n, id: maxId + i + 1, date: new Date().toISOString().slice(0,10)}));
+      NEWS.push(...clone);
+      // update tag set
+      clone.forEach(n=>n.tags.forEach(t=>tagSet.add(t)));
+      renderNews();
+      // reinit datasets (charts, tables)
+      initDatasets();
+    }
+    function loadMorePreview(){ loadMore(); }
+    function shuffleNews(){ NEWS.sort(()=>Math.random()-0.5); renderNews(); }
+
+    /* =========================
+       Table init
+       ========================= */
+    let dataTableInstance = null;
+    function initTable(){
+      const tbody = document.getElementById('regionTableBody');
+      if(!tbody) return;
+      const regions = {};
+      NEWS.forEach(n=>{ regions[n.region] = regions[n.region]||{count:0, last:n.date}; regions[n.region].count++; if(n.date > regions[n.region].last) regions[n.region].last = n.date; });
+      tbody.innerHTML = Object.entries(regions).map(([r,data])=>`<tr><td>${escapeHtml(r)}</td><td>${data.count}</td><td>${formatDate(data.last)}</td><td><button class="btn btn-sm btn-outline-light" onclick="filterByRegion('${r}')">Показать</button></td></tr>`).join('');
+      // destroy previous DataTable if exists
+      if(window.jQuery && $.fn.DataTable){
+        if(dataTableInstance) { try { dataTableInstance.destroy(); } catch(e){} }
+        dataTableInstance = $('#regionTable').DataTable({responsive:true, lengthChange:false, searching:false});
+      }
+    }
+    function filterByRegion(region){
+      document.getElementById('filterTag').value = '';
+      document.getElementById('searchInput').value = region;
+      liveSearch();
+      window.scrollTo({top:0, behavior:'smooth'});
+    }
+
+    /* =========================
+       Chart(s)
+       ========================= */
+    let regionChart, timeChart;
+    function initCharts(){
+      // destroy previous charts if any
+      try{ if(regionChart) regionChart.destroy(); }catch(e){}
+      try{ if(timeChart) timeChart.destroy(); }catch(e){}
+
+      const ctx = document.getElementById('regionChart')?.getContext('2d');
+      const regions = aggregateByRegion();
+      if(ctx){
+        regionChart = new Chart(ctx, {
+          type:'bar',
+          data:{
+            labels:Object.keys(regions),
+            datasets:[{ label:'Количество новостей', data:Object.values(regions), borderRadius:6 }]
+          },
+          options:{ plugins:{legend:{display:false}}, responsive:true }
+        });
+      }
+
+      const ctx2 = document.getElementById('timeChart')?.getContext('2d');
+      const byDay = aggregateByDay();
+      if(ctx2){
+        timeChart = new Chart(ctx2, {
+          type:'line',
+          data:{ labels: byDay.map(d=>d.day), datasets:[{ label:'Новости в день', data: byDay.map(d=>d.count), tension:0.35, fill:true }] },
+          options:{ scales:{ x:{ display:true } }, plugins:{legend:{display:false}} }
+        });
+      }
+    }
+    function aggregateByRegion(){
+      const map = {};
+      NEWS.forEach(n=> map[n.region] = (map[n.region]||0)+1);
+      return map;
+    }
+    function aggregateByDay(){
+      const map = {};
+      NEWS.forEach(n=>{ map[n.date] = (map[n.date]||0)+1; });
+      return Object.entries(map).sort().map(([day,count])=>({day:formatDate(day), count}));
+    }
+
+    /* =========================
+       Map (Leaflet)
+       ========================= */
+    let map, markers = [];
+    function initMap(){
+      const el = document.getElementById('map');
+      if(!el) return;
+      try{
+        map = L.map('map', {zoomControl:true}).setView([48.0,67.0],5);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{ attribution:'© OpenStreetMap contributors' }).addTo(map);
+        addMarkersFromNews();
+      }catch(e){
+        console.warn('Leaflet not initialized', e);
+      }
+    }
+    function addMarkersFromNews(){
+      if(!map) return;
+      // clear
+      markers.forEach(m=>map.removeLayer(m)); markers=[];
+      NEWS.forEach(n=>{
+        if(n.coords && n.coords.length===2){
+          const m = L.marker(n.coords).addTo(map).bindPopup(`<strong>${escapeHtml(n.title)}</strong><br>${escapeHtml(n.region)}`);
+          markers.push(m);
+        }
+      });
+    }
+    function fitAllMarkers(){
+      if(!map || markers.length===0) return;
+      const group = new L.featureGroup(markers);
+      map.fitBounds(group.getBounds().pad(0.25));
+    }
+
+    /* =========================
+       Registration (localStorage)
+       ========================= */
+    const regForm = document.getElementById('regForm');
+    if(regForm){
+      regForm.addEventListener('submit', async (e)=>{
+        e.preventDefault();
+        const name = document.getElementById('userName').value.trim();
+        const email = document.getElementById('userEmail').value.trim().toLowerCase();
+        const pass = document.getElementById('userPass').value;
+        const remember = document.getElementById('rememberMe').checked;
+        const avatarFile = document.getElementById('userAvatar').files[0];
+
+        if(!name || !email || pass.length < 6){
+          showRegAlert('Заполните корректно форму и используйте пароль минимум 6 символов', 'danger');
+          return;
+        }
+
+        // Check duplicate email
+        if(users.some(u=>u.email === email)){
+          // login flow: simple check
+          const existing = users.find(u=>u.email===email);
+          if(existing.pass !== pass){ showRegAlert('Неверный пароль для существующего аккаунта', 'danger'); return; }
+          currentUser = existing;
+          localStorage.setItem('mn_currentUser', JSON.stringify(currentUser));
+          showRegAlert('Вход выполнен', 'success'); updateUserPanel(); setTimeout(()=>bootstrap.Modal.getInstance(document.getElementById('regModal')).hide(),800);
+          return;
+        }
+
+        // avatar to base64
+        let avatarData = '';
+        if(avatarFile){
+          avatarData = await fileToBase64(avatarFile);
+        }
+
+        const newUser = { id: Date.now(), name, email, pass, avatar: avatarData };
+        users.push(newUser);
+        localStorage.setItem('mn_users', JSON.stringify(users));
+        currentUser = newUser;
+        if(remember) localStorage.setItem('mn_currentUser', JSON.stringify(currentUser));
+        showRegAlert('Аккаунт создан и вы вошли', 'success');
+        updateUserPanel();
+        setTimeout(()=>bootstrap.Modal.getInstance(document.getElementById('regModal')).hide(),900);
+      });
+    }
+
+    function showRegAlert(text, type='info'){
+      const a = document.getElementById('regAlert');
+      if(!a) return;
+      a.className = 'alert alert-'+type;
+      a.innerText = text;
+      a.classList.remove('d-none');
+    }
+    function updateUserPanel(){
+      const panel = document.getElementById('userPanel');
+      if(!panel) return;
+      if(currentUser){
+        panel.innerHTML = `<div style="display:flex; gap:10px; align-items:center;">
+          <div style="width:46px;height:46px;border-radius:10px;overflow:hidden;background:#111">
+            ${currentUser.avatar ? `<img src="${currentUser.avatar}" style="width:100%;height:100%;object-fit:cover;">` : `<div style="display:grid;place-items:center;color:var(--muted);height:100%">${escapeHtml(currentUser.name[0]||'U').toUpperCase()}</div>`}
+          </div>
+          <div>
+            <div style="font-weight:700">${escapeHtml(currentUser.name)}</div>
+            <div class="small text-muted">${escapeHtml(currentUser.email)}</div>
+          </div>
+        </div>`;
+      } else {
+        panel.innerText = 'Вы не вошли';
+      }
+    }
+    function fileToBase64(file){ return new Promise((res,rej)=>{ const fr = new FileReader(); fr.onload=()=>res(fr.result); fr.onerror=rej; fr.readAsDataURL(file); }); }
+
+    /* =========================
+       Local save (example feature)
+       ========================= */
+    function saveToLocalRead(id){
+      const key = 'mn_saved';
+      const arr = JSON.parse(localStorage.getItem(key) || '[]');
+      if(!arr.includes(id)) arr.push(id);
+      localStorage.setItem(key, JSON.stringify(arr));
+      alert('Сохранено локально для чтения офлайн');
+    }
+
+    /* =========================
+       Utilities
+       ========================= */
+    function formatDate(iso){ if(!iso) return ''; try{ const d = new Date(iso); return d.toLocaleDateString('ru-RU'); } catch(e){ return iso; } }
+    function escapeHtml(s){ if(!s && s!==0) return ''; return String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'); }
+
+    /* =========================
+       Init datasets, tables and UI
+       ========================= */
+    function initDatasets(){
+      initCarousel();
+      renderNews();
+      renderBookmarks();
+      initTable();
+      initCharts();
+      if(window.L) addMarkersFromNews();
+      updateUserPanel();
+      // fill tag filter (if not filled)
+      const sel = document.getElementById('filterTag');
+      if(sel && sel.options.length<=1) Array.from(tagSet).forEach(t=>{ const o=document.createElement('option'); o.value=t; o.text=t; sel.append(o); });
+    }
+
+    // share button in modal
+    const shareBtn = document.getElementById('shareBtn');
+    if(shareBtn){
+      shareBtn.addEventListener('click', ()=>{
+        const t = document.getElementById('modalTitle').innerText;
+        const text = document.getElementById('modalBody').innerText.slice(0,200);
+        if(navigator.share) {
+          navigator.share({ title: t, text }).catch(()=>alert('Sharing not available'));
+        } else {
+          navigator.clipboard.writeText(t + '\n' + text).then(()=>alert('Скопировано в буфер обмена'));
+        }
+      });
+    }
+
+    /* =========================
+       Boot
+       ========================= */
+    window.addEventListener('DOMContentLoaded', ()=>{
+      initCarousel();
+      initMap();
+      initDatasets();
+
+      // animate SVG circle to percent based on total news
+      const total = NEWS.length;
+      const percent = Math.min(100, Math.round((total/20)*100));
+      const arc = document.getElementById('svgArc');
+      if(arc){
+        const len = 100; // normalized
+        const dash = (percent/100) * len;
+        arc.style.strokeDasharray = `${dash} ${len-dash}`;
+      }
+
+      // graceful: refresh charts when window resizes
+      window.addEventListener('resize', ()=>{ if(regionChart) regionChart.resize(); if(timeChart) timeChart.resize(); });
+    });
+
+    // helper: expose some functions for console/testing
+    window.openNews = openNews;
+    window.toggleBookmark = toggleBookmark;
+    window.loadMore = loadMore;
+    window.shuffleNews = shuffleNews;
+    window.fitAllMarkers = fitAllMarkers;
+    window.liveSearch = liveSearch;
+    window.clearBookmarks = clearBookmarks;
+
+  </script>
+</body>
+</html>
